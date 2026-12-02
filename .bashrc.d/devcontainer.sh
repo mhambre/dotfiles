@@ -550,16 +550,26 @@ devu() {
     devi "$ws"
 }
 
+_devu_setup_ghostty_terminfo() {
+    local cid="$1" entry
+    docker exec "$cid" infocmp xterm-ghostty >/dev/null 2>&1 && return 0
+    entry="$(infocmp -x xterm-ghostty)" || return 1
+    docker exec -i "$cid" sh -c 'tic -x -o "$HOME/.terminfo" - && infocmp xterm-ghostty >/dev/null' <<< "$entry"
+}
+
 # Just enter the devcontainer for the current workspace. Must already be running.
 devi() {
     local ws="${1:-$PWD}"
-    local cid
+    local cid term="${TERM:-xterm-256color}"
     cid="$(_devu_container_id "$ws")"
     if [ -n "$cid" ]; then
+        if [ "$term" = xterm-ghostty ] && ! _devu_setup_ghostty_terminfo "$cid" 2>/dev/null; then
+            term=xterm-256color
+        fi
         # docker exec lets us forward TERM/COLORTERM live; devcontainer exec doesn't.
         docker exec -it \
             -e "COLORTERM=${COLORTERM:-truecolor}" \
-            -e "TERM=${TERM:-xterm-256color}" \
+            -e "TERM=$term" \
             -e "LANG=${LANG:-C.UTF-8}" \
             -e "LC_ALL=${LC_ALL:-C.UTF-8}" \
             "$cid" bash -l
