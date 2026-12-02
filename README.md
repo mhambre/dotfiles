@@ -11,7 +11,11 @@ MacOS as well (with the caveat that things like the fonts need to be configured 
 - Tmux configuration
 - Agent configurations for Codex, Copilot, and Claude
 - Tools and scripts I use on a daily basis for tasks like profiling, debugging, and general development.
-- Terminal configuration for Tabby.
+- Ghostty terminal configuration.
 - Node package management used across the aforementioned various tools and scripts.
 - Devcontainer configuration tooling for quickly spinning up a development environment with 
   the above tooling pre-installed.
+
+## TODO
+
+- [ ] Simple vimscript configuration for a minimal quick-install Vim experience on new systems.

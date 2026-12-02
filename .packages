@@ -5,7 +5,7 @@ fd-find
 ripgrep
 fzf
 net-tools
-tabby-terminal
+ghostty
 tmux
 lua5.4
 luarocks
