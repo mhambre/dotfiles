@@ -7,7 +7,7 @@ shell-integration-features = no-cursor
 
 # Tabs
 keybind = ctrl+shift+t=new_tab
-keybind = ctrl+shift+r=new_tab
+keybind = ctrl+shift+r=prompt_tab_title
 keybind = ctrl+shift+n=new_window
 keybind = ctrl+shift+w=close_tab:this
 keybind = ctrl+shift+arrow_left=previous_tab
