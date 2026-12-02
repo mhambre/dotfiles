@@ -61,108 +61,75 @@ export LESS_TERMCAP_us=$'\E[01;32m'
 ############
 ## Prompt ##
 ############
-function __setprompt
+__prompt_segment()
 {
-	local LAST_COMMAND=$? # Must come first!
+	local color=$1 label=$2 value=${3-}
+	local slash='\' dollar='$' backtick='`'
 
-	# Define colors
-	local LIGHTGRAY="\033[0;37m"
-	local WHITE="\033[1;37m"
-	local BLACK="\033[0;30m"
-	local DARKGRAY="\033[1;30m"
-	local RED="\033[0;31m"
-	local LIGHTRED="\033[1;31m"
-	local GREEN="\033[0;32m"
-	local LIGHTGREEN="\033[1;32m"
-	local BROWN="\033[0;33m"
-	local YELLOW="\033[1;33m"
-	local BLUE="\033[0;34m"
-	local LIGHTBLUE="\033[1;34m"
-	local MAGENTA="\033[0;35m"
-	local LIGHTMAGENTA="\033[1;35m"
-	local CYAN="\033[0;36m"
-	local LIGHTCYAN="\033[1;36m"
-	local NOCOLOR="\033[0m"
-
-	# Show error exit code if there is one
-	if [[ $LAST_COMMAND != 0 ]]; then
-		# PS1="\[${RED}\](\[${LIGHTRED}\]ERROR\[${RED}\])-(\[${LIGHTRED}\]Exit Code \[${WHITE}\]${LAST_COMMAND}\[${RED}\])-(\[${LIGHTRED}\]"
-		PS1="\[${DARKGRAY}\](\[${LIGHTRED}\]ERROR\[${DARKGRAY}\])-(\[${RED}\]Exit Code \[${LIGHTRED}\]${LAST_COMMAND}\[${DARKGRAY}\])-(\[${RED}\]"
-		if [[ $LAST_COMMAND == 1 ]]; then
-			PS1+="General error"
-		elif [ $LAST_COMMAND == 2 ]; then
-			PS1+="Missing keyword, command, or permission problem"
-		elif [ $LAST_COMMAND == 126 ]; then
-			PS1+="Permission problem or command is not an executable"
-		elif [ $LAST_COMMAND == 127 ]; then
-			PS1+="Command not found"
-		elif [ $LAST_COMMAND == 128 ]; then
-			PS1+="Invalid argument to exit"
-		elif [ $LAST_COMMAND == 129 ]; then
-			PS1+="Fatal error signal 1"
-		elif [ $LAST_COMMAND == 130 ]; then
-			PS1+="Script terminated by Control-C"
-		elif [ $LAST_COMMAND == 131 ]; then
-			PS1+="Fatal error signal 3"
-		elif [ $LAST_COMMAND == 132 ]; then
-			PS1+="Fatal error signal 4"
-		elif [ $LAST_COMMAND == 133 ]; then
-			PS1+="Fatal error signal 5"
-		elif [ $LAST_COMMAND == 134 ]; then
-			PS1+="Fatal error signal 6"
-		elif [ $LAST_COMMAND == 135 ]; then
-			PS1+="Fatal error signal 7"
-		elif [ $LAST_COMMAND == 136 ]; then
-			PS1+="Fatal error signal 8"
-		elif [ $LAST_COMMAND == 137 ]; then
-			PS1+="Fatal error signal 9"
-		elif [ $LAST_COMMAND -gt 255 ]; then
-			PS1+="Exit status out of range"
-		else
-			PS1+="Unknown error code"
-		fi
-		PS1+="\[${DARKGRAY}\])\[${NOCOLOR}\]\n"
+	# Keep branch and environment names literal during prompt expansion.
+	value=${value//[[:cntrl:]]/?}
+	if shopt -q promptvars || [[ -o posix ]]; then
+		value=${value//"$slash"/"$slash$slash$slash$slash"}
+		value=${value//"$dollar"/"$slash$slash$dollar"}
+		value=${value//"$backtick"/"$slash$slash$backtick"}
 	else
-		PS1=""
+		value=${value//"$slash"/"$slash$slash"}
 	fi
 
-	# Venv
-	if [[ ! -z "${VIRTUAL_ENV}" ]]; then
-		PS1+="\[${CYAN}\] `basename $VIRTUAL_ENV`\[${DARKGRAY}\] 󰐊 "
+	PS1+="\[\e[${color}m\]\[\e[30;$((color + 10))m\]${label}${value}\[\e[0;${color}m\]\[\e[0m\]"
+}
+
+__setprompt()
+{
+	local status=$?
+	local error venv repo branch total file_count
+	local input_color=36
+
+	PS1=''
+	if (( status != 0 )); then
+		case $status in
+			1) error='General error' ;;
+			2) error='Usage or syntax error' ;;
+			126) error='Cannot execute command' ;;
+			127) error='Command not found' ;;
+			130) error='Interrupted' ;;
+			129|13[1-7]) error="Signal $((status - 128))" ;;
+			*) error='' ;;
+		esac
+		__prompt_segment 91 "  Exit ${status}${error:+ · ${error}}"
+		PS1+='\n'
+		input_color=91
 	fi
 
-	# Username
-	local SSH_IP=`echo $SSH_CLIENT | awk '{ print $1 }'`
-	local SSH2_IP=`echo $SSH2_CLIENT | awk '{ print $1 }'`
-	if [ $SSH2_IP ] || [ $SSH_IP ] ; then
-		PS1+="\[${RED}\] \u@\h "
-	else
-		PS1+="\[${RED}\] \u "
-	fi	
-
-	# Current directory
-	PS1+="\[${BROWN}\] \w\[${DARKGRAY}\] 󰐊 "
-
-	if git rev-parse --abbrev-ref HEAD >/dev/null 2>&1; then
-		# Git info
-		PS1+="\[${GREEN}\]󰊢 $(basename $(git rev-parse --show-toplevel)) "
-		PS1+="\[${YELLOW}\] $(git rev-parse --abbrev-ref HEAD)\[${DARKGRAY}\]"
-	else
-		# File info
-		PS1+="\[${GREEN}\] $(command ls -lah | command grep -m 1 total | command sed 's/total //') "
-		PS1+="\[${GREEN}\] \$(command ls -A -1 | command wc -l)\[${DARKGRAY}\]"
-	fi	
-
-	if [[ $EUID -ne 0 ]]; then
-		PS1+="\n\[${GREEN}\]  󰒊\[${NOCOLOR}\] " # Normal user
-	else
-		PS1+="\n\[${RED}\]  󰒊\[${NOCOLOR}\] " # Root user
+	if [[ -n ${VIRTUAL_ENV-} ]]; then
+		venv=${VIRTUAL_ENV%/}
+		__prompt_segment 32 '  ' "${venv##*/}"
+		PS1+=' '
 	fi
 
-	# PS2 is used to continue a command using the \ character
-	PS2="\[${DARKGRAY}\]>\[${NOCOLOR}\] "
+	if [[ -n ${SSH_CONNECTION-}${SSH_CLIENT-}${SSH2_CLIENT-} ]]; then
+		__prompt_segment 96 '  \u@\h'
+	else
+		__prompt_segment 96 '  \u'
+	fi
+	PS1+=' '
+	__prompt_segment 36 '  \w'
+	PS1+=' '
+
+	if repo=$(git rev-parse --show-toplevel 2>/dev/null); then
+		branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) ||
+			branch=$(git rev-parse --short HEAD 2>/dev/null) || branch=HEAD
+		__prompt_segment 33 '󰊢  ' "${repo##*/}    ${branch}"
+	else
+		total=$(LC_ALL=C command ls -lah | command sed -n '1s/^total //p')
+		file_count=$(command ls -A1q | command wc -l)
+		__prompt_segment 32 '  ' "${total:-?}    $((file_count))"
+	fi
+
+	(( EUID == 0 )) && input_color=91
+	PS1+="\n\[\e[${input_color}m\]➜\[\e[0m\] "
+	PS2='\[\e[96m\]›\[\e[0m\] '
 	PS3='Please enter a number from above list: '
-	PS4='\[${DARKGRAY}\]+\[${NOCOLOR}\] '
 }
 
 PROMPT_COMMAND='__setprompt; history -a'
