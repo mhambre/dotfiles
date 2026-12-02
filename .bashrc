@@ -78,17 +78,19 @@ __prompt_segment()
 	fi
 
 	if [[ -n $previous_segment_color ]]; then
-		PS1+="\[\e[${previous_segment_color};${background}m\]"
+		PS1+="\[\e[${previous_segment_color};${background}m\]"
 	else
+		input_color=${input_color:-$color}
 		PS1+="\[\e[${color}m\]${start_cap}"
 	fi
 	PS1+="\[\e[${text_color};${background}m\] ${label}${value} "
 	previous_segment_color=$color
 }
 
-__prompt_end_row()
+__prompt_end_strip()
 {
-	PS1+="\[\e[0;${previous_segment_color}m\]\[\e[0m\]\n"
+	local end_cap=$1
+	PS1+="\[\e[0;${previous_segment_color}m\]${end_cap}\[\e[0m\]"
 	previous_segment_color=''
 }
 
@@ -96,25 +98,9 @@ __setprompt()
 {
 	local status=$?
 	local error venv repo branch total file_count
-	local input_color=36 previous_segment_color='' start_cap=''
+	local input_color='' previous_segment_color='' start_cap=''
 
 	PS1=''
-	if (( status != 0 )); then
-		case $status in
-			1) error='General error' ;;
-			2) error='Usage or syntax error' ;;
-			126) error='Cannot execute command' ;;
-			127) error='Command not found' ;;
-			130) error='Interrupted' ;;
-			129|13[1-7]) error="Signal $((status - 128))" ;;
-			*) error='' ;;
-		esac
-		__prompt_segment 91 "  Exit ${status}${error:+ · ${error}}"
-		__prompt_end_row
-		input_color=91
-	fi
-
-	start_cap=''
 	if [[ -n ${VIRTUAL_ENV-} ]]; then
 		venv=${VIRTUAL_ENV%/}
 		__prompt_segment 32 '  ' "${venv##*/}"
@@ -137,9 +123,24 @@ __setprompt()
 		__prompt_segment 32 '  ' "${total:-?}    $((file_count))"
 	fi
 
-	(( EUID == 0 )) && input_color=91
-	__prompt_end_row
-	PS1+="\[\e[${input_color}m\]➜\[\e[0m\] "
+	__prompt_end_strip ''
+	if (( status != 0 )); then
+		case $status in
+			1) error='General error' ;;
+			2) error='Usage or syntax error' ;;
+			126) error='Cannot execute command' ;;
+			127) error='Command not found' ;;
+			130) error='Interrupted' ;;
+			129|13[1-7]) error="Signal $((status - 128))" ;;
+			*) error='' ;;
+		esac
+		PS1+=' '
+		start_cap=''
+		__prompt_segment 91 "  Exit ${status}${error:+ · ${error}}"
+		__prompt_end_strip ''
+	fi
+
+	PS1+="\n  \[\e[${input_color}m\]┗▶\[\e[0m\] "
 	PS2='\[\e[96m\]›\[\e[0m\] '
 	PS3='Please enter a number from above list: '
 }
