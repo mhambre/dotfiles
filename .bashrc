@@ -63,7 +63,8 @@ export LESS_TERMCAP_us=$'\E[01;32m'
 ############
 __prompt_segment()
 {
-	local color=$1 label=$2 value=${3-}
+	local color=$1 label=$2 value=${3-} text_color=${4:-30}
+	local background=$((color + 10))
 	local slash='\' dollar='$' backtick='`'
 
 	# Keep branch and environment names literal during prompt expansion.
@@ -76,14 +77,26 @@ __prompt_segment()
 		value=${value//"$slash"/"$slash$slash"}
 	fi
 
-	PS1+="\[\e[${color}m\]\[\e[30;$((color + 10))m\]${label}${value}\[\e[0;${color}m\]\[\e[0m\]"
+	if [[ -n $previous_segment_color ]]; then
+		PS1+="\[\e[${previous_segment_color};${background}m\]"
+	else
+		PS1+="\[\e[${color}m\]${start_cap}"
+	fi
+	PS1+="\[\e[${text_color};${background}m\] ${label}${value} "
+	previous_segment_color=$color
+}
+
+__prompt_end_row()
+{
+	PS1+="\[\e[0;${previous_segment_color}m\]\[\e[0m\]\n"
+	previous_segment_color=''
 }
 
 __setprompt()
 {
 	local status=$?
 	local error venv repo branch total file_count
-	local input_color=36
+	local input_color=36 previous_segment_color='' start_cap=''
 
 	PS1=''
 	if (( status != 0 )); then
@@ -97,14 +110,14 @@ __setprompt()
 			*) error='' ;;
 		esac
 		__prompt_segment 91 "  Exit ${status}${error:+ · ${error}}"
-		PS1+='\n'
+		__prompt_end_row
 		input_color=91
 	fi
 
+	start_cap=''
 	if [[ -n ${VIRTUAL_ENV-} ]]; then
 		venv=${VIRTUAL_ENV%/}
 		__prompt_segment 32 '  ' "${venv##*/}"
-		PS1+=' '
 	fi
 
 	if [[ -n ${SSH_CONNECTION-}${SSH_CLIENT-}${SSH2_CLIENT-} ]]; then
@@ -112,9 +125,7 @@ __setprompt()
 	else
 		__prompt_segment 96 '  \u'
 	fi
-	PS1+=' '
-	__prompt_segment 36 '  \w'
-	PS1+=' '
+	__prompt_segment 90 '  \w' '' 37
 
 	if repo=$(git rev-parse --show-toplevel 2>/dev/null); then
 		branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) ||
@@ -127,7 +138,8 @@ __setprompt()
 	fi
 
 	(( EUID == 0 )) && input_color=91
-	PS1+="\n\[\e[${input_color}m\]➜\[\e[0m\] "
+	__prompt_end_row
+	PS1+="\[\e[${input_color}m\]➜\[\e[0m\] "
 	PS2='\[\e[96m\]›\[\e[0m\] '
 	PS3='Please enter a number from above list: '
 }
