@@ -16,5 +16,6 @@
   "tui": "default",
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark",
-  "defaultMode": "bypassPermissions"
+  "defaultMode": "bypassPermissions",
+  "attribution": false
 }
