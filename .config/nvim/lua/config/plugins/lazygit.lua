@@ -58,6 +58,8 @@ return {
 			callback = function(event)
 				git_win = vim.api.nvim_get_current_win()
 				editor_win = vim.fn.win_getid(vim.fn.winnr("#"))
+				vim.keymap.set("t", "<PageDown>", ".", { buffer = event.buf, desc = "Page down in LazyGit" })
+				vim.keymap.set("t", "<PageUp>", ",", { buffer = event.buf, desc = "Page up in LazyGit" })
 				vim.keymap.set({ "n", "t" }, "<leader>gg", hide, {
 					buffer = event.buf,
 					desc = "Hide LazyGit",
