@@ -11,7 +11,7 @@
   },
   "devDependencies": {
     "@agentclientprotocol/claude-agent-acp": "0.73.0",
-    "@agentclientprotocol/codex-acp": "1.8.0",
+    "@agentclientprotocol/codex-acp": "2.12.1",
     "@anthropic-ai/claude-code": "2.1.260",
     "@devcontainers/cli": "0.89.0",
     "@github/copilot": "1.0.82",
