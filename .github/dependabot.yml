@@ -6,6 +6,13 @@ updates:
       - /.agents/skills/playwright-skill
     schedule:
       interval: weekly
+    groups:
+      minor-updates:
+        patterns: ["*"]
+        update-types: [minor]
+      patch-updates:
+        patterns: ["*"]
+        update-types: [patch]
 
   - package-ecosystem: pip
     directories:
@@ -13,6 +20,13 @@ updates:
       - /.tools/benchmarks/safetensors
     schedule:
       interval: weekly
+    groups:
+      minor-updates:
+        patterns: ["*"]
+        update-types: [minor]
+      patch-updates:
+        patterns: ["*"]
+        update-types: [patch]
 
   - package-ecosystem: docker
     directories:
@@ -20,8 +34,22 @@ updates:
       - /.tools/observability/kubernetes
     schedule:
       interval: weekly
+    groups:
+      minor-updates:
+        patterns: ["*"]
+        update-types: [minor]
+      patch-updates:
+        patterns: ["*"]
+        update-types: [patch]
 
   - package-ecosystem: docker-compose
     directory: /.tools/observability
     schedule:
       interval: weekly
+    groups:
+      minor-updates:
+        patterns: ["*"]
+        update-types: [minor]
+      patch-updates:
+        patterns: ["*"]
+        update-types: [patch]
