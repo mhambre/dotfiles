@@ -1,0 +1,27 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /.agents/skills/playwright-skill
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: pip
+    directories:
+      - /.tools/camberfs
+      - /.tools/benchmarks/safetensors
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directories:
+      - /.tools/camberfs
+      - /.tools/observability/kubernetes
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker-compose
+    directory: /.tools/observability
+    schedule:
+      interval: weekly
