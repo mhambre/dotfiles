@@ -35,7 +35,7 @@ spec:
         - operator: Exists   # include control-plane and tainted nodes
       containers:
         - name: node-exporter
-          image: quay.io/prometheus/node-exporter:v1.8.2
+          image: quay.io/prometheus/node-exporter:v1.13.1
           args:
             - --path.procfs=/host/proc
             - --path.sysfs=/host/sys
