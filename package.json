@@ -10,10 +10,10 @@
     "node": ">=22.0.0"
   },
   "devDependencies": {
-    "@agentclientprotocol/claude-agent-acp": "0.73.0",
+    "@agentclientprotocol/claude-agent-acp": "0.114.0",
     "@agentclientprotocol/codex-acp": "2.12.1",
     "@anthropic-ai/claude-code": "2.1.260",
-    "@devcontainers/cli": "0.89.0",
+    "@devcontainers/cli": "0.91.0",
     "@github/copilot": "1.0.118",
     "@openai/codex": "0.172.0",
     "tree-sitter-cli": "0.27.2"
