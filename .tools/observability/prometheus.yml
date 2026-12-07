@@ -5,7 +5,13 @@ scrape_configs:
   - job_name: "prometheus"
     static_configs:
       - targets: ["localhost:9090"]
-  - job_name: "http-server"
+  - job_name: "camberfs" # Change bind defaults
     static_configs:
-      - targets: ["host.docker.internal:8000"]
+      - targets: ["host.docker.internal:31222"]
+  - job_name: "camberfs-fuse"
+    static_configs:
+      - targets: ["host.docker.internal:31223"]
+  - job_name: "cluster-resources" # Must be port-forwarded
+    static_configs:
+      - targets: ["localhost:31224"]
 
