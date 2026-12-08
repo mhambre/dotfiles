@@ -1,2 +1,3 @@
 cargo-nextest
 tokio-console
+cargo-machete
