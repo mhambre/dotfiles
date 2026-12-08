@@ -8,7 +8,7 @@ own self-contained folder so they can be added or removed independently.
 | Path | Target | Notes |
 |------|--------|-------|
 | `kubernetes/` | In-cluster Prometheus + Grafana | See the Kubernetes section below. |
-| `docker-compose.yaml`, `prometheus.yaml` | Local host / docker-compose | Prometheus + Grafana for scraping things on `host.docker.internal`. |
+| `docker-compose.yaml`, `prometheus.yml` | Local host / Docker Compose | Local Prometheus collects metrics from processes on `host.docker.internal`. Local Grafana can query both Prometheus servers. |
 
 Add new targets as sibling folders (e.g. `docker/`, `systemd/`, `baremetal/`)
 and give each its own section in this README.
@@ -26,8 +26,6 @@ are removable so you can mix and match per project.
 |------|-----------|------------|
 | `cluster-monitoring.yaml` | Core: Prometheus + Grafana. Generic annotation-based pod scraping, core k8s scrapes (cadvisor/kubelet/apiserver/etcd), a Grafana dashboard sidecar, and a Prometheus datasource. Project agnostic. | nothing |
 | `exporters.yaml` | Generic node + object metrics: node-exporter (DaemonSet) + kube-state-metrics. Reusable for any workload. | core |
-| `camberfs-monitoring.yaml` | Just the CamberFS dashboard, as a labeled ConfigMap. | core (+ exporters for full data) |
-| `control-plane-monitoring.yaml` | Control plane sizing dashboard (cadvisor/kubelet), as a labeled ConfigMap. | core |
 | `grafana-external.yaml` | Optional extra external expose for Grafana. | core |
 | `grafana-manifest.yaml` | Standalone Grafana in its own namespace (legacy, unrelated). | - |
 
@@ -36,7 +34,6 @@ Deploy what you need, in any order:
 ```
 kubectl apply -f kubernetes/cluster-monitoring.yaml   # always
 kubectl apply -f kubernetes/exporters.yaml            # node + object metrics
-kubectl apply -f kubernetes/camberfs-monitoring.yaml  # camberfs dashboard
 kubectl apply -f kubernetes/grafana-external.yaml     # optional external expose
 ```
 
@@ -61,15 +58,6 @@ Adding monitoring for a project needs **no edits to the core files**:
   The scrape attaches `namespace`, `pod`, `node`, and `app` labels to every
   series. CamberFS pods already carry these annotations (set by its Helm chart).
 
-- **Dashboards** are picked up by the Grafana sidecar. Ship any dashboard as a
-  ConfigMap labeled `grafana_dashboard: "1"` in any namespace; it loads
-  automatically. `camberfs-monitoring.yaml` is exactly this and nothing more.
-
-So for a personal project: apply `cluster-monitoring.yaml` + `exporters.yaml`,
-annotate the pods, and (optionally) drop in a labeled dashboard ConfigMap.
-Removing a project is `kubectl delete -f <its dashboard file>`; the core and
-exporters keep running.
-
 ### Reapplying after a change
 
 Prometheus runs with `--web.enable-lifecycle`, so a config change reloads
@@ -88,14 +76,38 @@ kubectl -n telemetry rollout restart deploy/grafana
 
 ---
 
-## Local (docker-compose)
+## Local Grafana
 
-Prometheus + Grafana on the host for scraping local processes:
+For a new installation, start Docker Compose from this directory.
 
 ```
 docker compose up -d
 ```
 
-Grafana on `http://localhost:3000`, Prometheus on `http://localhost:9090`.
-Edit `prometheus.yaml` to point at your local targets (defaults to
-`host.docker.internal:8000`).
+For an existing installation, recreate the Prometheus and Grafana containers
+from this directory.
+
+```sh
+docker compose up -d --force-recreate prometheus grafana
+```
+
+For cluster dashboards, forward the cluster Prometheus port to the Docker host
+gateway. The gateway is the host address that the Grafana container can reach.
+On a Linux Docker host, start the port-forward from a separate terminal in this
+directory.
+
+```sh
+grafana_gateway=$(docker compose exec -T grafana awk '$2 == "host.docker.internal" {print $1; exit}' /etc/hosts)
+kubectl -n telemetry port-forward --address "$grafana_gateway" svc/prometheus 31224:9090
+```
+
+Open Grafana at `http://localhost:3000`. Import the JSON dashboards from
+[`../dashboards`](../dashboards/).
+If you already imported CamberFS Local Monitoring, import it again to use the
+`local-prometheus` datasource UID.
+
+| Dashboard | Datasource |
+|-----------|------------|
+| CamberFS Local Monitoring | Local Prometheus (`http://local-prometheus:9090`) |
+| Control Plane Sizing | Cluster Prometheus (`http://host.docker.internal:31224`) |
+| CamberFS + CamberFS-CSI on Kubernetes | Cluster Prometheus (`http://host.docker.internal:31224`) |

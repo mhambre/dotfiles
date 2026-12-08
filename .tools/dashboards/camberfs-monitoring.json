@@ -41,7 +41,10 @@
         "label": "Prometheus",
         "type": "datasource",
         "query": "prometheus",
-        "current": {},
+        "current": {
+          "text": "Local Prometheus",
+          "value": "local-prometheus"
+        },
         "hide": 0,
         "refresh": 1
       }

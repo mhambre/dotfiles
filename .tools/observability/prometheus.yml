@@ -11,7 +11,4 @@ scrape_configs:
   - job_name: "camberfs-fuse"
     static_configs:
       - targets: ["host.docker.internal:31223"]
-  - job_name: "cluster-resources" # Must be port-forwarded
-    static_configs:
-      - targets: ["localhost:31224"]
 
