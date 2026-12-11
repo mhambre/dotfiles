@@ -37,6 +37,8 @@ function cfs() {
 }
 
 alias cfsrepo='cd "$CFS_REPO"'
+alias cfs-trace='export RUST_LOG=warn,camberfs=trace'
+alias cfs-debug='export RUST_LOG=warn,camberfs=debug'
 alias cfsp='cfs pods'
 alias cfscsi='cfs csi'
 alias cfslg='cfs logs'
