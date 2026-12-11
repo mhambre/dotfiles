@@ -157,6 +157,8 @@ HELP_SECTIONS = (
 
 HELP_SHORTCUTS = (
     ("cfsrepo", 'cd "$CFS_REPO"'),
+    ("cfs-trace", "export RUST_LOG=warn,camberfs=trace"),
+    ("cfs-debug", "export RUST_LOG=warn,camberfs=debug"),
     ("cfsp", "cfs pods"),
     ("cfscsi", "cfs csi"),
     ("cfslg", "cfs logs"),
