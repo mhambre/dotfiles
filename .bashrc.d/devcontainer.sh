@@ -6,7 +6,7 @@
 : "${DEVU_NVIM_VERSION:=latest}"   # 'latest', 'stable', 'nightly', or a tag like v0.10.2
 : "${DEVU_NODE_MANIFEST:=}"  # defaults to package.json beside the installed dotfiles
 : "${DEVU_SHARED_AGENT_CONFIG:=$HOME/.agents}"
-: "${DEVU_NODE_VERSION:=v24.22.2}"  # used when the container has no node/npm
+: "${DEVU_NODE_VERSION:=v24.24.0}"  # portable Node and bundled npm
 : "${DEVU_NPM_ALLOW_SCRIPTS:=@anthropic-ai/claude-code,tree-sitter-cli}"
 : "${DEVU_SYSTEM_DEPS:=unzip python3 python3-pip python3-venv ripgrep tmux bat fzf gcc golang-go gnupg}"  # apt names; skipped if no sudo/apt
 : "${DEVU_BASHRC_D_EXCLUDE:=devcontainer-aliases.sh}"  # space-separated filenames in ~/.bashrc.d/ to skip
@@ -472,37 +472,53 @@ _devu_bootstrap() {
         " || echo "devu:   nvim install failed"
     fi
 
-    # ---------- portable Node (only if container has no npm) ----------
+    # ---------- portable Node ----------
     case "$arch" in
         x86_64|amd64) node_arch="linux-x64" ;;
         aarch64|arm64) node_arch="linux-arm64" ;;
         *) node_arch="" ;;
     esac
-    if [ -n "$node_arch" ] && \
-       ! devcontainer exec --workspace-folder "$ws" sh -c "PATH='$home/.local/bin:\$PATH' command -v npm >/dev/null"; then
+    if [ -n "$node_arch" ] && ! devcontainer exec --workspace-folder "$ws" sh -c "
+        node='$home/.local/bin/node'
+        case \"\$(readlink \"\$node\")\" in
+            '$home/.local/node/bin/node'|'$home/.local/node/'*/bin/node)
+                [ -x '$home/.local/bin/npm' ] &&
+                    [ \"\$(\"\$node\" --version 2>/dev/null)\" = '$DEVU_NODE_VERSION' ]
+                ;;
+            *) PATH='$home/.local/bin':\$PATH command -v npm >/dev/null ;;
+        esac
+    "; then
         echo "devu:   installing portable Node $DEVU_NODE_VERSION ($node_arch)"
-        local node_url="https://nodejs.org/dist/$DEVU_NODE_VERSION/node-$DEVU_NODE_VERSION-$node_arch.tar.xz"
+        local node_url="https://nodejs.org/dist/$DEVU_NODE_VERSION/node-$DEVU_NODE_VERSION-$node_arch.tar.gz"
         devcontainer exec --workspace-folder "$ws" sh -c "
             set -e
             mkdir -p '$home/.local/bin' '$home/.local/node'
-            cd /tmp
-            if command -v curl >/dev/null 2>&1; then
-                curl -fsSL '$node_url' -o node.txz
-            elif command -v wget >/dev/null 2>&1; then
-                wget -qO node.txz '$node_url'
-            else
-                echo 'devu: need curl or wget for node' >&2; exit 1
+            install_dir='$home/.local/node/$DEVU_NODE_VERSION'
+            if [ ! -x \"\$install_dir/bin/npm\" ]; then
+                temp_dir=\$(mktemp -d '$home/.local/node/.install.XXXXXX')
+                trap 'rm -r \"\$temp_dir\"' EXIT
+                mkdir \"\$temp_dir/release\"
+                archive=\"\$temp_dir/node.tgz\"
+                if command -v curl >/dev/null 2>&1; then
+                    curl -fsSL '$node_url' -o \"\$archive\"
+                elif command -v wget >/dev/null 2>&1; then
+                    wget -qO \"\$archive\" '$node_url'
+                else
+                    echo 'devu: need curl or wget for node' >&2; exit 1
+                fi
+                tar -xzf \"\$archive\" -C \"\$temp_dir/release\" --strip-components=1
+                [ \"\$(\"\$temp_dir/release/bin/node\" --version)\" = '$DEVU_NODE_VERSION' ]
+                [ -x \"\$temp_dir/release/bin/npm\" ]
+                mv -T \"\$temp_dir/release\" \"\$install_dir\" || [ -x \"\$install_dir/bin/npm\" ]
             fi
-            tar -xJf node.txz -C '$home/.local/node' --strip-components=1
             for b in node npm npx; do
-                ln -sf '$home/.local/node/bin/'\$b '$home/.local/bin/'\$b
+                ln -sf \"\$install_dir/bin/\$b\" '$home/.local/bin/'\$b
             done
-            rm -f node.txz
         " || echo "devu:   node install failed"
     fi
 
     # ---------- npm globals (claude, codex, ...) ----------
-    if devcontainer exec --workspace-folder "$ws" sh -c "PATH='$home/.local/bin:\$PATH' command -v npm >/dev/null"; then
+    if devcontainer exec --workspace-folder "$ws" sh -c "PATH='$home/.local/bin':\$PATH command -v npm >/dev/null"; then
         # Install packages that are missing or at a different manifest version.
         local npm_globals need=""
         npm_globals="$(_devu_npm_globals)" || return 1

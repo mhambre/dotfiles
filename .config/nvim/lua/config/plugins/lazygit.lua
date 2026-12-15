@@ -60,6 +60,20 @@ return {
 				editor_win = vim.fn.win_getid(vim.fn.winnr("#"))
 				vim.keymap.set("t", "<PageDown>", ".", { buffer = event.buf, desc = "Page down in LazyGit" })
 				vim.keymap.set("t", "<PageUp>", ",", { buffer = event.buf, desc = "Page up in LazyGit" })
+				for _, wheel in ipairs({ "<ScrollWheelUp>", "<ScrollWheelDown>" }) do
+					vim.keymap.set({ "n", "t" }, wheel, function()
+						local mouse = vim.fn.getmousepos()
+						-- Scrolling on the border can leave terminal mode.
+						if mouse.winid == vim.api.nvim_get_current_win() and mouse.line == 0 then
+							return ""
+						end
+						return vim.fn.mode() == "t" and wheel or "i" .. wheel
+					end, {
+						buffer = event.buf,
+						expr = true,
+						desc = "Scroll inside LazyGit",
+					})
+				end
 				vim.keymap.set({ "n", "t" }, "<leader>gg", hide, {
 					buffer = event.buf,
 					desc = "Hide LazyGit",
