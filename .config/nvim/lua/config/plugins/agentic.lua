@@ -3,10 +3,17 @@ return {
 	opts = {
 		provider = "claude-agent-acp",
 		acp_providers = {
-			["platform-acp"] = {
-				name = "Platform ACP",
-				command = "acp-bridge",
-				args = { "serve", "--platform", "http://127.0.0.1:8080", "--agent", "default/hermes-platform-facade" },
+			["tools-acp"] = {
+				name = "Tools ACP",
+				command = "zip-ties-client",
+				args = {
+					"acp",
+					"serve",
+					"--server",
+					"https://zip-ties.agents.lab.basedweights.com",
+					"--agent",
+					"dep_0mxors60mab990e1ba5",
+				},
 			},
 		},
 		keymaps = {
