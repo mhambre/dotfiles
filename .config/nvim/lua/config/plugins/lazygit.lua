@@ -60,6 +60,18 @@ return {
 				editor_win = vim.fn.win_getid(vim.fn.winnr("#"))
 				vim.keymap.set("t", "<PageDown>", ".", { buffer = event.buf, desc = "Page down in LazyGit" })
 				vim.keymap.set("t", "<PageUp>", ",", { buffer = event.buf, desc = "Page up in LazyGit" })
+				for _, button in ipairs({ "Left", "Middle", "Right" }) do
+					for _, action in ipairs({ "Mouse", "Drag", "Release" }) do
+						local key = "<" .. button .. action .. ">"
+						vim.keymap.set("t", key, function()
+							local mouse = vim.fn.getmousepos()
+							if mouse.winid ~= git_win or mouse.line == 0 then
+								return ""
+							end
+							return key
+						end, { buffer = event.buf, expr = true })
+					end
+				end
 				for _, wheel in ipairs({ "<ScrollWheelUp>", "<ScrollWheelDown>" }) do
 					vim.keymap.set({ "n", "t" }, wheel, function()
 						local mouse = vim.fn.getmousepos()
