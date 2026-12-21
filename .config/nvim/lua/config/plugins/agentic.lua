@@ -1,21 +1,35 @@
+local acp_providers = {}
+local tools_server = vim.env.TOOLS_ZT_SERVER
+local tools_session = vim.env.TOOLS_ZT_SESSION
+
+if tools_server and tools_server ~= "" and tools_session and tools_session ~= "" then
+	local tools_command = "zip-ties-client"
+	local tools_args = {
+		"acp",
+		"serve",
+		"--server",
+		tools_server,
+		"--agent",
+		tools_session,
+	}
+
+	if vim.uv.fs_stat("/.dockerenv") then
+		tools_command = "node"
+		table.insert(tools_args, 1, vim.fn.stdpath("config") .. "/acp-devcontainer.mjs")
+	end
+
+	acp_providers["tools-acp"] = {
+		name = "Tools ACP",
+		command = tools_command,
+		args = tools_args,
+	}
+end
+
 return {
 	"carlos-algms/agentic.nvim",
 	opts = {
 		provider = "claude-agent-acp",
-		acp_providers = {
-			["tools-acp"] = {
-				name = "Tools ACP",
-				command = "zip-ties-client",
-				args = {
-					"acp",
-					"serve",
-					"--server",
-					"https://zip-ties.agents.lab.basedweights.com",
-					"--agent",
-					"dep_0mxors60mab990e1ba5",
-				},
-			},
-		},
+		acp_providers = acp_providers,
 		keymaps = {
 			widget = {
 				switch_model = "<leader>am",

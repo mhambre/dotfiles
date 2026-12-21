@@ -8,7 +8,7 @@
 : "${DEVU_SHARED_AGENT_CONFIG:=$HOME/.agents}"
 : "${DEVU_NODE_VERSION:=v24.24.0}"  # portable Node and bundled npm
 : "${DEVU_NPM_ALLOW_SCRIPTS:=@anthropic-ai/claude-code,tree-sitter-cli}"
-: "${DEVU_SYSTEM_DEPS:=unzip python3 python3-pip python3-venv ripgrep tmux bat fzf gcc golang-go gnupg}"  # apt names; skipped if no sudo/apt
+: "${DEVU_SYSTEM_DEPS:=curl unzip python3 python3-pip python3-venv ripgrep tmux bat fzf gcc golang-go gnupg}"  # apt names; skipped if no sudo/apt
 : "${DEVU_BASHRC_D_EXCLUDE:=devcontainer-aliases.sh}"  # space-separated filenames in ~/.bashrc.d/ to skip
 : "${DEVU_GIT_CRED_HOSTS:=github.com gitlab.tools.basedweights.com huggingface.co}"  # https hosts whose creds get exported from the host credential helper
 : "${DEVU_GPG_FORWARD:=1}"
@@ -154,6 +154,110 @@ _devu_setup_gpg() {
     }
     rm -f "$pubkey"
 }
+
+_devu_setup_zip_ties() {
+    local ws="$1" home="$2" installer
+
+    if devcontainer exec --workspace-folder "$ws" test -x "$home/.local/bin/zip-ties-client" 2>/dev/null; then
+        return 0
+    fi
+    if [ -z "${GITLAB_URL:-}" ] || [ -z "${GITLAB_TOKEN:-}" ]; then
+        echo "devu:   skipping zip-ties-client (GITLAB_URL or GITLAB_TOKEN is unset)"
+        return 0
+    fi
+
+    echo "devu:   installing zip-ties-client"
+    # Fetch the installer on the host so the container does not need the GitLab token.
+    installer="$(printf 'header = "PRIVATE-TOKEN: %s"\n' "$GITLAB_TOKEN" | curl --config - -fsS \
+        "${GITLAB_URL%/}/api/v4/projects/patapsco-ai-labs%2Fclients%2Fzip-ties-client/repository/files/scripts%2Finstall.sh/raw?ref=main")" || return 1
+    [ -n "$installer" ] || return 1
+    devcontainer exec --workspace-folder "$ws" env INSTALL_DIR="$home/.local/bin" bash -s <<< "$installer" || return 1
+
+    echo "devu:   run zip-ties-login inside the container to sign in"
+}
+
+# Use the same ACP profile as Neovim and keep pending logins separate.
+_devu_zip_ties_login_session() {
+    if [ -z "${TOOLS_ZT_SERVER:-}" ] || [ -z "${TOOLS_ZT_SESSION:-}" ]; then
+        echo "devu:   set TOOLS_ZT_SERVER and TOOLS_ZT_SESSION first" >&2
+        return 1
+    fi
+    printf 'login-%s\n' "$(printf '%s\n%s\n' "$TOOLS_ZT_SERVER" "$TOOLS_ZT_SESSION" | sha256sum | cut -c1-16)"
+}
+
+zip-ties-login() {
+    local attempt output url session
+    session="$(_devu_zip_ties_login_session)" || return 1
+
+    if ! tmux -L devu-tools-acp has-session -t "$session" 2>/dev/null; then
+        tmux -L devu-tools-acp -f /dev/null new-session -d -s "$session" -x 200 -y 24 \
+            zip-ties-client acp login --no-browser --paste --store file \
+            --profile "$TOOLS_ZT_SESSION" "$TOOLS_ZT_SERVER" "$TOOLS_ZT_SESSION" || return 1
+    fi
+
+    for ((attempt=0; attempt<50; attempt++)); do
+        output="$(tmux -L devu-tools-acp capture-pane -p -J -t "$session" 2>/dev/null)" || {
+            echo "devu:   Tools ACP login session ended; run zip-ties-login to retry"
+            return 1
+        }
+        url="$(printf '%s\n' "$output" | awk '/^https?:\/\// {print; exit}')"
+        if [ -n "$url" ]; then
+            printf 'devu:   open this URL to sign in to Tools ACP:\n  %s\n' "$url"
+            echo "devu:   if the browser gives you a code, run zip-ties-login-code"
+            return 0
+        fi
+        sleep 0.1
+    done
+    echo "devu:   Tools ACP login is starting; run zip-ties-login again for the URL"
+}
+
+zip-ties-login-code() {
+    local code session
+    session="$(_devu_zip_ties_login_session)" || return 1
+    if ! tmux -L devu-tools-acp has-session -t "$session" 2>/dev/null; then
+        echo "devu:   no pending sign-in; run zip-ties-login first"
+        return 1
+    fi
+    read -r -s -p "Paste the browser code or callback URL: " code || return 1
+    printf '\n'
+    [ -n "$code" ] || return 1
+    printf '%s' "$code" | tmux -L devu-tools-acp load-buffer -b "$session" - &&
+        tmux -L devu-tools-acp paste-buffer -b "$session" -d -t "$session" &&
+        tmux -L devu-tools-acp send-keys -t "$session" Enter
+}
+
+_devu_zip_ties_login_prompt() {
+    [ -z "${_DEVU_ZIP_TIES_CHECKED:-}" ] || return 0
+    _DEVU_ZIP_TIES_CHECKED=1
+    [ -n "${TOOLS_ZT_SERVER:-}" ] && [ -n "${TOOLS_ZT_SESSION:-}" ] || return 0
+    command -v zip-ties-client >/dev/null 2>&1 || return 0
+
+    local status
+    if timeout 10 zip-ties-client acp agents --server "$TOOLS_ZT_SERVER" \
+        --agent "$TOOLS_ZT_SESSION" >/dev/null 2>&1; then
+        return 0
+    else
+        status=$?
+    fi
+
+    if [ "$status" -ne 3 ]; then
+        echo "devu:   could not check Tools ACP sign-in; run zip-ties-login to retry"
+        return 0
+    fi
+
+    zip-ties-login || echo "devu:   run zip-ties-login to retry"
+    return 0
+}
+
+# Run after shell startup, so the login prompt follows any startup banner.
+if [[ $- == *i* && -f /.dockerenv && -z ${_DEVU_ZIP_TIES_PROMPT_REGISTERED:-} ]]; then
+    _DEVU_ZIP_TIES_PROMPT_REGISTERED=1
+    if (( BASH_VERSINFO[0] > 5 || (BASH_VERSINFO[0] == 5 && BASH_VERSINFO[1] >= 1) )); then
+        PROMPT_COMMAND=("${PROMPT_COMMAND[@]}" _devu_zip_ties_login_prompt)
+    else
+        PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND; }_devu_zip_ties_login_prompt"
+    fi
+fi
 
 # Copy a host file/dir into the container at the given dest, then chown to remote user.
 # Never fails the bootstrap: the devcontainer may bind-mount the dest (docker cp
@@ -370,6 +474,8 @@ _devu_bootstrap() {
 
     _devu_setup_gpg "$ws" "$cid" "$user" "$home" || return $?
 
+    _devu_setup_zip_ties "$ws" "$home" || echo "devu:   zip-ties-client install failed; re-run devu to retry"
+
     # ---------- bat symlink (Debian ships /usr/bin/batcat) ----------
     devcontainer exec --workspace-folder "$ws" sh -c "
         if ! command -v bat >/dev/null 2>&1 && command -v batcat >/dev/null 2>&1; then
@@ -576,7 +682,13 @@ _devu_setup_ghostty_terminfo() {
 # Just enter the devcontainer for the current workspace. Must already be running.
 devi() {
     local ws="${1:-$PWD}"
-    local cid term="${TERM:-xterm-256color}"
+    local cid term="${TERM:-xterm-256color}" name
+    local -a docker_env=() remote_env=()
+    for name in TOOLS_ZT_SERVER TOOLS_ZT_SESSION; do
+        [ -n "${!name:-}" ] || continue
+        docker_env+=(-e "$name=${!name}")
+        remote_env+=(--remote-env "$name=${!name}")
+    done
     cid="$(_devu_container_id "$ws")"
     if [ -n "$cid" ]; then
         if [ "$term" = xterm-ghostty ] && ! _devu_setup_ghostty_terminfo "$cid" 2>/dev/null; then
@@ -588,9 +700,10 @@ devi() {
             -e "TERM=$term" \
             -e "LANG=${LANG:-C.UTF-8}" \
             -e "LC_ALL=${LC_ALL:-C.UTF-8}" \
+            "${docker_env[@]}" \
             "$cid" bash -l
     else
-        devcontainer exec --workspace-folder "$ws" bash -l
+        devcontainer exec --workspace-folder "$ws" "${remote_env[@]}" bash -l
     fi
 }
 
