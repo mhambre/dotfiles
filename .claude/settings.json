@@ -8,7 +8,6 @@
   "enabledPlugins": {
     "frontend-design@claude-plugins-official": true,
     "rust-analyzer-lsp@claude-plugins-official": true,
-    "semgrep@claude-plugins-official": false,
     "code-review-anthropics@anthropic-plugin-directory": true,
     "code-simplifier@anthropic-plugin-directory": true,
     "github@anthropic-plugin-directory": true,
@@ -21,5 +20,21 @@
   "tui": "default",
   "skipDangerousModePermissionPrompt": true,
   "theme": "dark",
-  "defaultMode": "bypassPermissions"
+  "agentPushNotifEnabled": true,
+  "defaultMode": "bypassPermissions",
+  "modelSettings": {
+    "claude-fable-5-2": {
+      "effortLevel": "high"
+    }
+  },
+  "mcpServers": {
+    "GitLab": {
+      "type": "http",
+      "url": "${GITLAB_URL}",
+      "headers": {
+        "Authorization": "Bearer ${GITLAB_TOKEN}"
+      }
+    }
+  }
 }
+
