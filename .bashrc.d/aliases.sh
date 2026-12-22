@@ -22,5 +22,17 @@ alias la="ls -la"
 alias lg="lazygit"
 alias k9="kill -9"
 
+# Kubernetes aliases
+function krpc () {
+  # Drop caches on the pod's node
+  if [[ $# -ne 2 || -z "$1" || -z "$2" ]]; then
+    echo "Usage: krpc <namespace> <pod>" >&2
+    return 1
+  fi
+
+  kubectl debug -n "$1" "pod/$2" --image=busybox --profile=sysadmin --attach=true -- \
+    sh -c 'sync && echo 3 > /proc/sys/vm/drop_caches'
+}
+
 # Universal unix locations
-alias cdap="cp ~/.agents/prompts/"
+alias cdap="cd ~/.agents/prompts/"
